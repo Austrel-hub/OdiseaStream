@@ -52,12 +52,18 @@ jobs:
           name: ffmpeg-x64
           path: ffmpeg
       - name: Compilar lanzador y crear paquete
-        shell: cmd
         run: |
-          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
-          cl /nologo /O2 /MT /utf-8 windows\launcher.c user32.lib /Fe:OdiseaStream.exe /link /SUBSYSTEM:WINDOWS || exit /b 1
-          python -B -X utf8 windows\preparar.py || exit /b 1
-          "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" /Qp windows\instalador.iss || exit /b 1
+          $vc = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$vc) { throw "Falta el compilador de Visual Studio" }
+          $batch = '@call "' + $vc + '\VC\Auxiliary\Build\vcvars64.bat" && cl /nologo /O2 /MT /utf-8 windows\launcher.c user32.lib /Fe:OdiseaStream.exe /link /SUBSYSTEM:WINDOWS'
+          Set-Content -Path build.cmd -Value $batch -Encoding ascii
+          .\build.cmd
+          if ($LASTEXITCODE) { throw "Fallo del compilador" }
+          python -B -X utf8 windows\preparar.py
+          if ($LASTEXITCODE) { throw "Error al crear el paquete" }
+          $iscc = Get-Command iscc.exe -ErrorAction SilentlyContinue
+          if ($iscc) { & $iscc.Source /Q windows\instalador.iss }
+          else { & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q windows\instalador.iss }
       - name: Probar instalación, reproducción, transmisión simulada y desinstalación
         run: ./windows/validar.ps1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
