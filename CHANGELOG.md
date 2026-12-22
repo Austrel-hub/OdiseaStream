@@ -4,6 +4,7 @@
 
 Primera publicación del proyecto reconstruido. Las fases 5.2 a 5.6 identifican campañas internas de validación.
 
+- Instalador autónomo para Windows x64 con muestra dual y comprobación de instalación y desinstalación.
 - Interfaz Tk con visor PSI/SI, selección de servicio, previsualización VLC y creación de TS simples o dobles.
 - Rutas de generación FFmpeg y OpenCaster con verificación del flujo final.
 - Correcciones de audio PES, relleno, PCR, horarios EIT y fuentes de distinta duración.
