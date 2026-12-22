@@ -13,8 +13,11 @@ cd "FFmpeg-$rev"
   --disable-indevs --enable-indev=lavfi --disable-outdevs --disable-hwaccels \
   --disable-encoders --enable-encoder=mpeg2video,mpeg4,mp2,aac,pcm_s16le,wrapped_avframe,rawvideo \
   --disable-muxers --enable-muxer=mpegts,mpeg2video,mp2,mp4,null,rawvideo,wav,adts \
-  --extra-cflags=-O2
+  --extra-cflags=-O2 --extra-ldflags="-static -static-libgcc"
 make -j"$(nproc)" ffmpeg.exe > ../build.log 2>&1 || { tail -60 ../build.log; exit 1; }
+x86_64-w64-mingw32-objdump -p ffmpeg.exe | grep 'DLL Name' > ../imports.txt
+cat ../imports.txt
+if grep -Ei 'libgcc|winpthread|libstdc' ../imports.txt; then exit 1; fi
 cp ffmpeg.exe COPYING.LGPLv2.1 LICENSE.md ../salida/
 cd ../salida
 sha256sum * > checksums.txt

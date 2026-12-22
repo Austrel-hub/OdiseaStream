@@ -47,6 +47,7 @@ for sub in ('DLLs','Lib','tcl'):
                     '*.pdb','*.lib','test','tests','idlelib','ensurepip','venv','turtledemo','*.exe'))
 (run/'python313._pth').write_text('.\nDLLs\nLib\n..\n..\\OS_Resource\n..\\pruebas\n..\\.deps\n',encoding='ascii')
 wheel=next((root/'wheels').glob('python_vlc-*.whl'))
+check(wheel,'1613451a31b692ec276296ceeae0c0ba82bfc2d094dabf9aceb70f58944a6320')
 with zipfile.ZipFile(wheel) as z:
     (deps/'vlc.py').write_bytes(z.read('vlc.py'))
     (lic/'python-vlc.txt').write_bytes(z.read(next(n for n in z.namelist() if n.endswith('/COPYING'))))
