@@ -1,0 +1,43 @@
+# Arquitectura y decisiones de diseño
+
+La referencia funcional procede de la interfaz de octubre de 2025. Se reconstruyeron la creación de TS, la selección de servicio, el visor y el control de transmisión a partir de material parcial. El código actual incorpora las correcciones posteriores. La correspondencia se evalúa por comportamiento.
+
+```mermaid
+flowchart LR
+  A[Una o dos fuentes] --> B[FFmpeg]
+  B --> C[OpenCaster]
+  B --> D[Múltiplex FFmpeg]
+  C --> E[Señalización y relojes]
+  D --> E
+  E --> F[Verificación TS]
+  G[TS existente] --> F
+  F --> H[Inspector PSI/SI]
+  F --> I[Previsualización VLC]
+  F --> J[Control opcional de DtPlay]
+```
+
+## Módulos
+
+| Archivo | Alcance |
+| --- | --- |
+| [OdiseaStream.py](../OdiseaStream.py) | Ventanas Tk, trabajos de conversión, selección de programa, registro y ciclo de transmisión. |
+| [motor.py](../motor.py) | Validación de parámetros, procesos de codificación, multiplexación, cálculo temporal y control de salidas. |
+| [verificacion.py](../verificacion.py) | Sincronismo, secciones, PID, comprobación del archivo y estimación de tasa. |
+| [OS_Resource/tablas.py](../OS_Resource/tablas.py) | Generación de tablas, CRC, descriptores y empaquetado. |
+| [vlc_windows.py](../vlc_windows.py) | Auxiliar de vídeo de Windows con tuberías privadas y límite de cuatro cargas. |
+
+## Transporte
+
+La ruta FFmpeg combina vídeo MPEG-2 y audio MP2 y sustituye la señalización y el relleno conservando la longitud. OpenCaster trabaja con flujos elementales y PES. Requiere `esvideompeg2pes` o `esvideo2pes`, `esaudio2pes`, `pesvideo2ts`, `pesaudio2ts`, `tscbrmuxer` y `tsstamp`. Se emplea la sintaxis b/c/o del multiplexor. Los auxiliares se invocan mediante listas de argumentos.
+
+En OpenCaster se desactiva la audiodescripción con −1 antes del PTS en unidades de 90 kHz. Para MP2 se considera la longitud de trama, 14 bytes de cabecera PES y la capacidad útil de los paquetes TS de 188 bytes. Un audio de 192 kbit/s a 48 kHz requirió 250 666 bit/s de transporte en la prueba. Se añaden paquetes nulos a las entradas para evitar que se corte el servicio más largo. Tras el sellado se recalculan las referencias PCR por PID usando la posición de los paquetes.
+
+La PAT identifica los programas y la PMT enumera sus componentes. La SDT, NIT y BAT describen servicios, red y agrupaciones. Ambas EIT comparten el PID 18. El evento final se alinea con la TDT y la TOT y su duración se estima con el último paquete de audio por servicio. Las tablas temporales del archivo se repiten al volver al inicio. La TOT no contiene un desplazamiento horario regional. Los nombres con caracteres extendidos emplean ISO-8859-15 y el selector 0x0B.
+
+Los auxiliares [simple](../OS_Resource/generar_tablas_py2.py) y [dual](../OS_Resource/generar_tablas_dual.py) se ejecutan con Python 3. El nombre histórico del primero conserva el sufijo py2. Usa directorios de salida vacíos porque los nombres de las tablas son fijos. El archivo null.ts contiene un único paquete de relleno estándar de 188 bytes.
+
+## Inspección y reproducción
+
+Se verifica el sincronismo del archivo y se buscan PAT, PMT y datos audiovisuales durante los primeros 65 536 paquetes. Los servicios de solo audio o de señalización tardía pueden quedar bloqueados. El visor usa tstables de TSDuck si está disponible. Ante fallo o espera agotada recurre al lector integrado. La tasa de transporte se propone desde PCR y, cuando falta esa estimación, se sugiere 29 958 294 bit/s.
+
+En Windows el proceso auxiliar de VLC se renueva antes de la quinta carga. Una vuelta, un cambio de servicio o un reinicio pueden consumir una carga. La generación de reproducción permite descartar eventos atrasados. Tk conserva el control del proceso de transmisión. Linux utiliza libVLC directamente. Al cambiar de canal se intenta adelantar un segundo la posición y en bucle se reinicia el monitor a los dos segundos si el clip lo admite. Son ajustes aproximados de la previsualización.
