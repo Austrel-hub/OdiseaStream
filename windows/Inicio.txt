@@ -1,0 +1,20 @@
+OdiseaStream · 0.1.0-beta.1 · Windows x64
+
+Abre OdiseaStream desde el menú Inicio. Elige Abrir y selecciona
+Muestra_dual.ts en la carpeta de instalación. La ubicación predeterminada es
+%LOCALAPPDATA%\Programs\OdiseaStream
+
+Espera a ver Programa (2). Pulsa Previsualizar y selecciona el segundo
+programa para ver barras de color. La muestra dura seis segundos y es silenciosa.
+Para crear un TS utiliza Crear TS con un archivo que tenga audio y vídeo.
+
+La instalación incluye el entorno Python, Tk, VLC y FFmpeg. Funciona sin conexión
+para crear e inspeccionar archivos y previsualizarlos. La opción Iniciar prepara
+transmisión física. Requiere DTA-115, controladores y DtPlay externos. Su salida
+RF aún no se ha validado. OpenCaster es una alternativa opcional para Linux.
+
+El manual y los resultados están en docs. Consulta las licencias en licencias.
+La desinstalación desde Configuración > Aplicaciones conserva los archivos
+que hayas producido. Mantén tus medios fuera de la carpeta del programa.
+
+https://github.com/Austrel-hub/OdiseaStream

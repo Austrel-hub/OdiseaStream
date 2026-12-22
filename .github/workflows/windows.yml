@@ -1,0 +1,69 @@
+name: Instalador Windows x64
+on:
+  workflow_dispatch:
+    inputs:
+      ffmpeg:
+        description: Identificador de la compilación FFmpeg de este repositorio
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+jobs:
+  instalar:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: fa667bbb4f9082555aef72164e44855832454356
+          path: beta
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13'
+          architecture: x64
+      - name: Obtener VLC y verificar procedencia de FFmpeg
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_ID: ${{ inputs.ffmpeg }}
+        run: |
+          if ($env:BUILD_ID -notmatch '^[0-9]+$') { throw "ID inválido" }
+          $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:BUILD_ID" | ConvertFrom-Json
+          if ($run.path -ne '.github/workflows/ffmpeg.yml' -or $run.event -ne 'workflow_dispatch' -or $run.head_branch -ne 'main' -or $run.head_repository.full_name -ne $env:GITHUB_REPOSITORY) { throw "Origen inesperado" }
+          python -m pip download --no-deps --only-binary=:all: -d wheels python-vlc==3.0.21203
+          if ($LASTEXITCODE) { throw "Falta python-vlc" }
+          New-Item -Type Directory dist
+          $base='https://download.videolan.org/pub/videolan/vlc/3.0.24'
+          curl.exe -fLsS --retry 3 "$base/win64/vlc-3.0.24-win64.zip" -o vlc.zip
+          if ($LASTEXITCODE) { throw "Falta VLC" }
+          curl.exe -fLsS --retry 3 "$base/vlc-3.0.24.tar.xz" -o dist/vlc-3.0.24.tar.xz
+          if ($LASTEXITCODE) { throw "Faltan fuentes VLC" }
+          curl.exe -fLsS --retry 3 "$base/vlc-3.0.24.tar.xz.sha256" -o vlc.sha256
+          if ($LASTEXITCODE) { throw "Falta SHA de VLC" }
+          gh run watch $env:BUILD_ID --interval 30 --exit-status
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.ffmpeg }}
+          name: ffmpeg-x64
+          path: ffmpeg
+      - name: Compilar lanzador y crear paquete
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cl /nologo /O2 /MT /utf-8 windows\launcher.c user32.lib /Fe:OdiseaStream.exe /link /SUBSYSTEM:WINDOWS || exit /b 1
+          python -B -X utf8 windows\preparar.py || exit /b 1
+          "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" /Qp windows\instalador.iss || exit /b 1
+      - name: Probar instalación, reproducción, transmisión simulada y desinstalación
+        run: ./windows/validar.ps1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: OdiseaStream-Windows-x64
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
