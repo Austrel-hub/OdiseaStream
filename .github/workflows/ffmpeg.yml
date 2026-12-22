@@ -1,0 +1,25 @@
+name: FFmpeg Windows x64
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Preparar compilador
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y gcc-mingw-w64-x86-64-posix binutils-mingw-w64-x86-64 nasm
+      - name: Compilar y guardar fuentes
+        run: bash windows/ffmpeg.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ffmpeg-x64
+          path: salida/
+          if-no-files-found: error
+          retention-days: 30
