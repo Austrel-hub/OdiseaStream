@@ -1,4 +1,4 @@
-"""Reproductor de Windows. Una sola instancia auxiliar con vida acotada."""
+"""Reproductor de Windows. Un reproductor activo y, durante la última carga, un auxiliar en espera."""
 import ctypes
 import json
 import os
@@ -30,6 +30,24 @@ def serve():
         os.environ.pop('VLC_PLUGIN_PATH', None)
         os.environ.pop('PYTHON_VLC_MODULE_PATH', None)
     import vlc
+    # Adelantar la carga de DLL del TS local sin abrir medios ni crear ventanas.
+    # Las distribuciones de VLC pueden omitir módulos o usar otros nombres.
+    plugins = []
+    if dll and os.environ.pop('ODISEA_VLC_STANDBY', None) == '1':
+        for module in (
+            'codec/libavcodec', 'demux/libts', 'codec/libmpg123',
+            'video_output/libdirect3d11', 'text_renderer/libfreetype',
+            'video_chroma/libswscale', 'video_chroma/libyuvp',
+            'video_output/libdrawable', 'video_output/libwinhibit',
+            'audio_filter/libsamplerate', 'audio_filter/libscaletempo',
+            'packetizer/libpacketizer_mpegaudio', 'packetizer/libpacketizer_mpegvideo',
+            'audio_mixer/libfloat_mixer', 'stream_filter/libcache_read',
+            'stream_filter/librecord', 'misc/libxml',
+        ):
+            try:
+                plugins.append(ctypes.WinDLL(str(dll.parent / 'plugins' / (module + '_plugin.dll'))))
+            except OSError:
+                pass  # libVLC elige los módulos disponibles durante la reproducción.
     lock = threading.Lock()
     def send(*data):
         with lock:
@@ -103,14 +121,20 @@ class WindowsPlayer:
                               MediaPlayerEndReached=app._ev_end_reached,
                               MediaPlayerEncounteredError=app._play_error)
         self.proc = None
+        self.standby = None
         self._start()
 
-    def _start(self):
+    @staticmethod
+    def _spawn(standby=False):
+        env = dict(os.environ, ODISEA_VLC_STANDBY='1') if standby else None
+        return subprocess.Popen(COMMAND, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                text=True, encoding='utf8', creationflags=subprocess.CREATE_NO_WINDOW)
+
+    def _start(self, prepared=None):
         self.loads = 0
         self.serial = None
         self.replies = queue.Queue()
-        self.proc = subprocess.Popen(COMMAND, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                     text=True, encoding='utf8', creationflags=subprocess.CREATE_NO_WINDOW)
+        self.proc = prepared if prepared is not None else self._spawn()
         self.reader = threading.Thread(target=self._read, daemon=True)
         self.reader.start()
         try:
@@ -155,11 +179,28 @@ class WindowsPlayer:
 
     def load(self, path, program, serial):
         if self.proc is None or self.loads >= LIMIT or self.proc.poll() is not None:
-            self.release()
-            self._start()
+            prepared, self.standby = self.standby, None
+            if prepared is not None and prepared.poll() is not None:
+                self._close_process(prepared, None)
+                prepared = None
+            try:
+                self.release()
+            except Exception:
+                if prepared is not None:
+                    self._close_process(prepared, None)
+                raise
+            self._start(prepared)
         self.serial = serial
         self._call('load', str(path), program, serial)
         self.loads += 1
+        if self.loads == LIMIT:
+            # El nuevo proceso importa Python y libVLC y espera en stdin.
+            # Solo init puede crear un reproductor o abrir el registro.
+            try:
+                self.standby = self._spawn(standby=True)
+            except OSError:
+                # Si faltan recursos, el próximo cambio arranca normalmente.
+                self.standby = None
 
     def stop(self):
         self.serial = None
@@ -170,16 +211,23 @@ class WindowsPlayer:
                 self.release()
 
     def release(self):
-        proc = self.proc
-        if proc is None:
-            return
         self.serial = None
+        try:
+            if self.proc is not None:
+                self._close_process(self.proc, self.reader)
+                self.proc = None
+        finally:
+            if self.standby is not None:
+                self._close_process(self.standby, None)
+                self.standby = None
+
+    def _close_process(self, proc, reader):
         try:
             proc.stdin.close()
         except OSError:
             pass
         # El cierre de la ventana de VLC puede enviar mensajes síncronos a Tk.
-        deadline = time.monotonic() + 3
+        deadline = time.monotonic() + (3 if reader is not None else 12)
         msg = wintypes.MSG()
         while proc.poll() is None:
             ctypes.windll.user32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 0)
@@ -188,9 +236,9 @@ class WindowsPlayer:
                 proc.wait()
                 break
             time.sleep(.01)
-        self.reader.join()
+        if reader is not None:
+            reader.join()
         proc.stdout.close()
-        self.proc = None
 
     def stats(self, target):
         for k, value in zip(STATS, self._call('stats') or []):

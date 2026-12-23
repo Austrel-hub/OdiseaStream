@@ -53,13 +53,11 @@ def worker(d,modo):
     original=vlc_windows.WindowsPlayer
     exits=[]
     class SilentPlayer(original):
-        def release(self):
-            proc=self.proc
-            super().release()
-            if proc:
-                exits.append(proc.returncode)
-                with (d/'cierres.log').open('a',encoding='utf8') as f:
-                    print(stamp(), proc.pid, proc.returncode, self.loads, file=f)
+        def _close_process(self,proc,reader):
+            super()._close_process(proc,reader)
+            exits.append(proc.returncode)
+            with (d/'cierres.log').open('a',encoding='utf8') as f:
+                print(stamp(), proc.pid, proc.returncode, self.loads if reader is not None else 0, file=f)
         def __init__(self,args,app):
             super().__init__([*args,'--aout=dummy','--stats'],app)
     vlc_windows.WindowsPlayer=SilentPlayer
@@ -111,11 +109,14 @@ def worker(d,modo):
     max_gap=0.
     next_save=0
     phase='preparación'
-    def cpu_seconds():
+    def child_cpu(proc):
         times = [c.c_uint64() for i in range(4)]
-        if not kernel.GetProcessTimes(c.c_void_p(int(app.player.proc._handle)), *(c.byref(t) for t in times)):
+        if not kernel.GetProcessTimes(c.c_void_p(int(proc._handle)), *(c.byref(t) for t in times)):
             raise c.WinError()
-        return time.process_time()+(times[2].value+times[3].value)/1e7
+        return (times[2].value+times[3].value)/1e7
+    def cpu_seconds():
+        spare=app.player.standby
+        return time.process_time()+child_cpu(app.player.proc)+(child_cpu(spare) if spare else 0)
     last_cpu=(cpu_seconds(),start,app.player.proc.pid)
     status={'inicio':stamp(),'pid':os.getpid(),'objetivo_s':int(os.getenv('ENSAYO_CAMBIOS') or (total)),
             'version_VLC':vlc.libvlc_get_version().decode(),'auxiliar':hashlib.sha256((project/'vlc_windows.py').read_bytes()).hexdigest(),'codigo':hashlib.sha256((project/'OdiseaStream.py').read_bytes()).hexdigest()}
@@ -127,8 +128,11 @@ def worker(d,modo):
         gui=resources()
         child=app.player.proc
         video=resources(int(child._handle))
+        spare=app.player.standby
+        pending=resources(int(spare._handle)) if spare else (0,0,0,0,0)
+        assert not spare or (spare.poll() is None and spare.pid!=child.pid)
         assert gui[2]>0 and video[2]>0 and 0<=app.player.loads<=vlc_windows.LIMIT
-        rss,private,handles,gdi,user=[round(x+y,2) for x,y in zip(gui,video)]
+        rss,private,handles,gdi,user=[round(x+y+z,2) for x,y,z in zip(gui,video,pending)]
         cpu=cpu_seconds()
         utilization=round(100*(cpu-last_cpu[0])/max(.01,now-last_cpu[1]),2)
         if child.pid!=last_cpu[2]:utilization=''
@@ -136,10 +140,10 @@ def worker(d,modo):
         stats=vlc.MediaStats()
         app.player.stats(stats)
         p=app.tx_process
-        row=[stamp(),phase,round(active,2),app.mode,app.current_program_id,app.player.get_time(),app.player.video_get_track(),app.player.audio_get_track(),stats.decoded_video,stats.decoded_audio,stats.displayed_pictures,stats.lost_pictures,rss,private,handles,gdi,user,utilization,len(root.tk.call('after','info')),app.log_queue.qsize(),p.pid if p else 0,round(max_gap,3),gui[2],video[2],child.pid,app.player.loads]
+        row=[stamp(),phase,round(active,2),app.mode,app.current_program_id,app.player.get_time(),app.player.video_get_track(),app.player.audio_get_track(),stats.decoded_video,stats.decoded_audio,stats.displayed_pictures,stats.lost_pictures,rss,private,handles,gdi,user,utilization,len(root.tk.call('after','info')),app.log_queue.qsize(),p.pid if p else 0,round(max_gap,3),gui[2],video[2],child.pid,app.player.loads,pending[2],pending[1],spare.pid if spare else 0]
         with open(d/'muestras.csv','a',newline='',encoding='utf8') as f:
             w=csv.writer(f,delimiter=';')
-            if f.tell()==0:w.writerow('fecha fase activo_s modo programa tiempo_ms video audio dec_video dec_audio mostrados perdidos rss_MB privados_MB handles GDI USER CPU_nucleo timers cola pid_sim pausa_max_s gui vlc pid_vlc cargas_vlc'.split())
+            if f.tell()==0:w.writerow('fecha fase activo_s modo programa tiempo_ms video audio dec_video dec_audio mostrados perdidos rss_MB privados_MB handles GDI USER CPU_nucleo timers cola pid_sim pausa_max_s gui vlc pid_vlc cargas_vlc espera privados_espera pid_espera'.split())
             w.writerow(row)
         status.update(estado='EN CURSO',fase=phase,actualizado=stamp(),activo_s=round(active,2),contadores=dict(counts),memoria_MB=private,pausa_max_s=round(max_gap,3))
         store(d/'estado.json',status)
@@ -278,6 +282,8 @@ def worker(d,modo):
                     latency=clock()-before
                     if latency>15:raise TimeoutError('Cambio sin imagen confirmada en 15 s')
                     event(f'Imagen confirmada {target} en {latency:.3f} s')
+                    if app.player.loads==1:
+                        event(f'Primera carga del auxiliar {app.player.proc.pid}')
                     moved=frame_time=clock()
                     assert proc is app.tx_process
                     counts['cambios']+=1
@@ -304,7 +310,7 @@ def worker(d,modo):
     finally:
         try:sample(True)
         finally:app.on_close()
-    assert app.player.proc is None and exits and not any(exits),exits
+    assert app.player.proc is None and app.player.standby is None and exits and not any(exits),exits
     counts['cierres_vlc']=len(exits)
     assert proc and proc.poll() is not None and not errors
     log=d/'vlc.log'

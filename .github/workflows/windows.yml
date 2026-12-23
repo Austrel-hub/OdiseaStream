@@ -29,9 +29,9 @@ jobs:
           if ($env:BUILD_ID -notmatch '^[0-9]+$') { throw "ID inválido" }
           $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:BUILD_ID" | ConvertFrom-Json
           if ($run.path -ne '.github/workflows/ffmpeg.yml' -or $run.event -ne 'workflow_dispatch' -or $run.head_branch -ne 'main' -or $run.head_repository.full_name -ne $env:GITHUB_REPOSITORY) { throw "Origen inesperado" }
-          gh release download v0.1.0-beta.1 -p '*-Setup.exe' -D anterior
-          if ($LASTEXITCODE) { throw "No se pudo descargar la beta.1 de referencia" }
-          if ((Get-FileHash (Get-Item anterior/*-Setup.exe).FullName).Hash -ne 'b1c2ee5f26d9a5c2559d81f2c17e9f5c0acf943b9432424ec707b4749cab14f0') { throw "Beta.1 inesperada" }
+          gh release download v0.1.0-beta.2 -p '*-Setup.exe' -D anterior
+          if ($LASTEXITCODE) { throw "No se pudo descargar la beta.2 de referencia" }
+          if ((Get-FileHash (Get-Item anterior/*-Setup.exe).FullName).Hash -ne '1c22cd2dd5987c36b92a183f3a0638ace45ae076580cba4b91980d700a78d896') { throw "Beta.2 inesperada" }
           python -m pip download --no-deps --only-binary=:all: -d wheels python-vlc==3.0.21203
           if ($LASTEXITCODE) { throw "Falta python-vlc" }
           New-Item -Type Directory dist

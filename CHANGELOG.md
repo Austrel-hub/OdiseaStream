@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## v0.1.0-beta.3
+
+- Windows prepara un auxiliar de VLC al llegar a la cuarta carga. El siguiente cambio de servicio o retorno al inicio puede reutilizar el proceso preparado.
+- El supervisor incluye los recursos del auxiliar en espera y registra la primera carga tras la renovación. El [informe de estabilidad](docs/validacion.md) incluye 572 muestras de la fase 5.10.
+- El instalador incorpora el parche local. La validación automática comprueba la actualización desde beta.2, la conservación de datos y la precarga en doble Full HD.
+
 ## v0.1.0-beta.2
 
 - El primer arranque del auxiliar VLC dispone de hasta 120 segundos para indexar los complementos. Las operaciones ordinarias conservan el plazo de 15 segundos. Con una caché local ya creada se evita el escaneo recurrente.

@@ -1,6 +1,6 @@
-OdiseaStream · 0.1.0-beta.2 · Windows x64
+OdiseaStream · 0.1.0-beta.3 · Windows x64
 
-Esta versión incluye las correcciones de la fase 5.8. En el primer inicio
+Esta versión incluye las correcciones de la fase 5.10. En el primer inicio
 VLC puede tardar en preparar los complementos. Espera a que se abra la ventana.
 Durante un reinicio en bucle se aplica la última solicitud de cambio de canal.
 

@@ -28,7 +28,7 @@ def check(path, expected):
         raise ValueError(f'No coincide el SHA-256 de {path.name}')
 
 # Verificar las correcciones validadas antes de empaquetar esta beta.
-for line in (here/'beta2.sha256').read_text(encoding='ascii').splitlines():
+for line in (here/'beta3.sha256').read_text(encoding='ascii').splitlines():
     digest, name = line.split()
     check(src/name, digest)
 
@@ -40,13 +40,13 @@ for name in ('OdiseaStream.py','motor.py','verificacion.py','vlc_windows.py','cr
              'probar_interfaz.py','probar_ts.py','probar_componentes.py','SECURITY.md','CHANGELOG.md'):
     shutil.copy2(src/name,dst)
 for subdir, patterns in {'OS_Resource': ('*.py','null.ts'), 'pruebas': ('*.py',),
-                         'docs': ('*.md','estabilidad.csv','estabilidad-beta2.csv')}.items():
+                         'docs': ('*.md','estabilidad.csv','estabilidad-beta2.csv','estabilidad-beta3.csv')}.items():
     (dst/subdir).mkdir()
     for pattern in patterns:
         for path in (src/subdir).glob(pattern):
             shutil.copy2(path, dst/subdir)
 (dst/'windows').mkdir()
-for name in ('beta2.sha256','README.md','validar.ps1'):
+for name in ('beta2.sha256','beta3.sha256','README.md','validar.ps1'):
     shutil.copy2(here/name,dst/'windows')
 shutil.copy2(src/'README.md',dst)
 shutil.copy2(src/'CONTRIBUTING.md',dst)
@@ -88,7 +88,7 @@ Enlace python-vlc 3.0.21203 · LGPL · https://pypi.org/project/python-vlc/ · c
 VideoLAN VLC 3.0.24 · https://www.videolan.org/vlc/ · VLC.txt
 FFmpeg 8.1.3 · LGPL 2.1 o posterior · https://ffmpeg.org/ · ejecutable independiente
 Compilación con MinGW-w64 según ffmpeg.sh, sin modificar las fuentes originales.
-Las fuentes de VLC y FFmpeg están en https://github.com/Austrel-hub/OdiseaStream/releases/tag/v0.1.0-beta.2
+Las fuentes de VLC y FFmpeg están en https://github.com/Austrel-hub/OdiseaStream/releases/tag/v0.1.0-beta.3
 Se pueden sustituir los componentes compatibles en la instalación local.
 """,encoding='utf8')
 print('Python',sys.version.split()[0],wheel.name,sha(wheel),'FFmpeg',sha(binary))

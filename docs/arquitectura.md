@@ -47,3 +47,9 @@ En Windows el proceso auxiliar de VLC se renueva antes de la quinta carga. Una v
 El auxiliar evita importar Tk y el motor cuando arranca. La inicialización admite 120 segundos para crear la caché de complementos y las demás órdenes, 15 segundos. Si la caché privada existe y tiene contenido, el auxiliar pide a VLC que evite una nueva exploración.
 
 En Windows, la recuperación de posición espera la confirmación de reproducción y un reloj positivo, con un límite de 30 segundos y verificación de la generación vigente. Al reiniciar en bucle, la selección de programa se pospone durante el salto y 1,5 segundos posteriores. Solo queda pendiente la petición más reciente. Detener cancela los temporizadores de salto y selección. El supervisor comprueba las pistas y la presentación de imágenes antes de dar el cambio por completado.
+
+## Renovación de VLC en la beta.3
+
+Al completar cuatro cargas, WindowsPlayer crea un proceso en espera que importa libVLC y anticipa la carga de las DLL disponibles para transporte, audio y vídeo. Espera órdenes sin abrir el medio. La instancia y el reproductor se crean al recibir init, después de cerrar el anterior. Si no se pudo crear el auxiliar o ya terminó, el siguiente cambio usa el arranque ordinario.
+
+Al cerrar se liberan ambos procesos. En la prueba larga el auxiliar en espera llegó a 33,27 MiB de memoria privada y 162 identificadores. En el informe de Windows, la columna espera permite distinguir esta reserva temporal de un crecimiento acumulado.

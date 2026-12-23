@@ -95,3 +95,21 @@ try {
 ```
 
 El resultado registra el tiempo hasta confirmar imagen, programa y pistas. El [flujo de Windows](../windows/README.md) realiza esta verificación tras actualizar la instalación anterior. Se mantiene la simulación de DtPlay.
+
+## Fase 5.10 · Precarga incorporada a la beta.3
+
+La beta.2 descargada desde GitHub se detuvo a los 86 min 37 s activos. El cambio 62 superó el límite de 15 s para confirmar imagen tras renovar el auxiliar. El transmisor simulado seguía activo. Precargar solo el proceso dejó una pausa de más de 12 s sin avance del reloj al reiniciar el TS. Se añadió la precarga de módulos de VLC y se conservaron ambos límites.
+
+La instalación de beta.2 corregida localmente completó 5 400,09 s activos. El reproductor, la aplicación y el supervisor coinciden con las [huellas de beta.3](../windows/beta3.sha256). El generador de informes se actualizó para mostrar la nueva versión. La prueba de 90 minutos precede a la construcción del instalador beta.3.
+
+| Etapa de 30 min | Muestras | Pico privado (MiB) | Variación de identificadores |
+| --- | ---: | ---: | ---: |
+| Servicio fijo mixto | 181 | 213,01 | −142 |
+| Dos Full HD, cambios cada 45 s | 200 | 348,93 | +0,5 |
+| Dos HD, cambios cada 75 s y recuperación | 191 | 258,07 | −0,5 |
+
+Las [572 muestras](estabilidad-beta3.csv) suman gui, vlc y espera en handles. privados_MB incluye privados_espera. La presencia temporal del auxiliar explica buena parte del descenso inicial. Se comparan las medianas de las muestras 7 a 30 y las últimas 24 de cada etapa.
+
+Se confirmaron 63 cambios con mediana de 4,298 s y máximo de 9,815 s. Hubo 28 bucles, siete fallos inducidos recuperados y 28 cierres de auxiliares con código cero. La pausa máxima del bucle de interfaz fue de 1,166 s. Se decodificó audio con salida silenciosa y transmisión simulada. La emisión RF y la DTA-115 siguen pendientes.
+
+La [validación del instalador](../windows/README.md) cubre la instalación limpia, la actualización desde beta.2 y un ensayo corto de doble Full HD.

@@ -19,7 +19,7 @@ def report(d):
                             temporizadores=max(col('timers')),cola=max(col('cola')),cpu_mediana=round(statistics.median(col('CPU_nucleo')),2),
                             muestras_video=sum(x>0 for x in col('mostrados')),muestras_audio=sum(x>0 for x in col('dec_audio'))))
     (d/'resumen.json').write_text(json.dumps(results,ensure_ascii=False,indent=2),encoding='utf8')
-    doc=['<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OdiseaStream · Estabilidad</title><style>body{font:16px/1.5 system-ui;background:#f1f5f7;color:#163047;margin:auto;max-width:980px;padding:22px}header,article{border-radius:14px;padding:20px;margin:12px 0;background:white}header{background:#143449;color:white}h1,h2{margin:3px 0}small{letter-spacing:2px}td{padding:6px 16px;border-bottom:1px solid #ddd}a{color:#006078}</style><header><small>ODISEASTREAM · v0.1.0-beta.2</small><h1>Estabilidad en Windows</h1>']
+    doc=['<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OdiseaStream · Estabilidad</title><style>body{font:16px/1.5 system-ui;background:#f1f5f7;color:#163047;margin:auto;max-width:980px;padding:22px}header,article{border-radius:14px;padding:20px;margin:12px 0;background:white}header{background:#143449;color:white}h1,h2{margin:3px 0}small{letter-spacing:2px}td{padding:6px 16px;border-bottom:1px solid #ddd}a{color:#006078}</style><header><small>ODISEASTREAM · v0.1.0-beta.3</small><h1>Estabilidad en Windows</h1>']
     doc.append(f"{status['estado']} · {status.get('activo_s',0)/3600:.3f} horas de prueba activa · VLC {status.get('version_VLC','')}</header>")
     doc.append('<a href="estado.json">Estado</a> · <a href="muestras.csv">Muestras</a> · <a href="eventos.log">Eventos</a> · <a href="consola.log">Consola</a>')
     counts=status.get('contadores',{})
@@ -28,9 +28,12 @@ def report(d):
         doc.append('<article style="border-left:5px solid #cc8025"><h2>Observación sobre recursos de Windows</h2>Los identificadores abiertos aumentaron durante los cambios de servicio. El cierre de la sesión libera los recursos del proceso. Consultar el <a href="../../docs/validacion.md">informe de seguimiento</a> antes de extrapolar a operación continua.</article>')
     rows_all=[row for row in data if row['modo']=='tx' and row['fase']!='preparación']
     if counts.get('cierres_vlc'):
-        doc.append(f'<article style="border-left:5px solid #037771"><h2>Vida útil del reproductor</h2>{counts["cierres_vlc"]} procesos VLC cerrados con código 0. Se renueva el auxiliar al completar cuatro cargas, justo antes de la siguiente. Los gráficos incluyen la interfaz y el auxiliar activo. <a href="cierres.log">Consultar cierres</a></article>')
+        doc.append(f'<article style="border-left:5px solid #037771"><h2>Vida útil del reproductor</h2>{counts["cierres_vlc"]} procesos VLC cerrados con código 0. Se renueva el auxiliar al completar cuatro cargas, justo antes de la siguiente. Los totales incluyen la interfaz, el auxiliar activo y el auxiliar en espera cuando existe. <a href="cierres.log">Consultar cierres</a></article>')
     if len(rows_all)>1:
-        for k,title in [('handles','Identificadores de Windows · interfaz + VLC'),('gui','Identificadores de la interfaz'),('vlc','Identificadores del auxiliar VLC'),('privados_MB','Memoria privada en MiB · interfaz + VLC')]:
+        charts=[('handles','Identificadores de Windows · interfaz + VLC'),('gui','Identificadores de la interfaz'),('vlc','Identificadores del auxiliar VLC'),('privados_MB','Memoria privada en MiB · interfaz + VLC')]
+        if 'espera' in rows_all[0]:
+            charts.insert(3, ('espera', 'Identificadores del auxiliar en espera'))
+        for k,title in charts:
             series=[float(row[k]) for row in rows_all]
             points=' '.join(f'{i*880/(len(series)-1):.1f},{115-v*107/max(1,max(series)):.1f}' for i,v in enumerate(series))
             doc.append(f'<article><h2>{title}</h2>De {series[0]:g} a {series[-1]:g} · Máximo {max(series):g}<svg viewBox="0 0 880 120" width="100%" role="img" aria-label="{title} por muestra en orden cronológico"><polyline points="{points}" fill="none" stroke="#037771" stroke-width="2"/></svg>Inicio → fin · {len(series)} muestras en transmisión simulada</article>')

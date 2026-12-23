@@ -1,15 +1,15 @@
 $ErrorActionPreference='Stop'
 $installer=(Get-Item dist/*-Setup.exe).FullName
-$beta1=(Get-Item anterior/*-Setup.exe).FullName
-$expected=Get-Content windows/beta2.sha256
+$beta2=(Get-Item anterior/*-Setup.exe).FullName
+$expected=Get-Content windows/beta3.sha256
 function Test-Installation([string]$dir) {
     foreach ($entry in $expected) {
         $digest,$file=$entry -split '  '
         if ((Get-FileHash -LiteralPath (Join-Path $dir $file)).Hash -ne $digest) {throw "Difiere $file"}
     }
     $key=Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{F11BC5FA-3890-4243-B8CB-3593E68FD439}_is1'
-    if ($key.DisplayVersion -ne '0.1.0-beta.2' -or $key.InstallLocation.TrimEnd('\') -ne $dir) {throw 'Registro incorrecto'}
-    Write-Host "Versión y tres huellas verificadas en $dir"
+    if ($key.DisplayVersion -ne '0.1.0-beta.3' -or $key.InstallLocation.TrimEnd('\') -ne $dir) {throw 'Registro incorrecto'}
+    Write-Host "Versión y cuatro huellas verificadas en $dir"
 }
 function Install-TestPackage([string]$exe,[string]$dir) {
     $p=Start-Process -FilePath $exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR=""$dir""" -Wait -PassThru -WindowStyle Hidden
@@ -53,9 +53,9 @@ try {
 } finally { Pop-Location }
 Remove-TestPackage $target
 $upgrade=Join-Path $env:RUNNER_TEMP "OdiseaStream actualización $([guid]::NewGuid())"
-Install-TestPackage $beta1 $upgrade
+Install-TestPackage $beta2 $upgrade
 Set-Content "$upgrade\conservar.txt" -Value 'contenido de prueba'
-if ((Get-FileHash "$upgrade\vlc_windows.py").Hash -ne 'a29ba3f1c6b54abe5d99e33be4a8d879b7df5e7e457266e68f8b6beee3d96631'){throw 'Falta la beta.1'}
+if ((Get-FileHash "$upgrade\vlc_windows.py").Hash -ne '911a18978c30cec5e0d92bb77a04c5c8fdb3287d881023e63d6138038e3b4e61'){throw 'Falta la beta.2'}
 Install-TestPackage $installer $upgrade
 Test-Installation $upgrade
 if ((Get-Content "$upgrade\conservar.txt" -Raw).Trim() -ne 'contenido de prueba'){throw 'Datos alterados al actualizar'}
@@ -74,6 +74,9 @@ try {
     $s=Get-Content pruebas/cambios_ci/estado.json -Raw | ConvertFrom-Json
     $confirmadas=@(Select-String -Path pruebas/cambios_ci/eventos.log -Pattern 'Imagen confirmada')
     if(!$s.cierre_limpio -or $s.activo_s -lt 120 -or $s.contadores.cambios -lt 10 -or $s.contadores.cambios -ne $confirmadas.Count -or $s.contadores.cierres_vlc -lt 3){throw 'Ensayo Full HD incompleto'}
+    $esperas=@(Import-Csv pruebas/cambios_ci/muestras.csv -Delimiter ';' | Where-Object {[int]$_.espera -gt 0})
+    if(!$esperas.Count -or !(Select-String pruebas/cambios_ci/eventos.log -Pattern 'Primera carga del auxiliar')){throw 'Falta evidencia de precarga y renovación'}
+    Write-Host "Muestras con auxiliar en espera: $($esperas.Count)"
     $s.contadores | ConvertTo-Json -Compress
     $confirmadas.Line
     Write-Host "Actualización y ensayo Full HD completados"

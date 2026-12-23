@@ -4,7 +4,7 @@
 
 ## Actualizar en Windows
 
-Cierra la aplicación y ejecuta el instalador de la beta.2 en la carpeta de la beta.1. El instalador incluye las correcciones y mantiene la instalación por usuario. Verifica la versión en Configuración → Aplicaciones. Guarda los proyectos y cualquier código personalizado fuera de la carpeta de instalación.
+Cierra la aplicación y ejecuta el instalador de la beta.3 en la carpeta de la beta.2. La beta.3 incluye la precarga de VLC y sustituye al parche local de la fase 5.10. El instalador conserva el identificador de la aplicación y mantiene la instalación por usuario. Verifica la versión en Configuración → Aplicaciones. Guarda los proyectos y cualquier código personalizado fuera de la carpeta de instalación.
 
 La primera apertura de VLC puede tardar mientras se crea la caché local. Durante un reinicio en bucle la selección puede demorarse hasta que el reproductor esté listo. La última petición de cambio sustituye a las anteriores. Detener cancela las solicitudes pendientes. La recuperación de posición es aproximada.
 

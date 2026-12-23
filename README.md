@@ -8,9 +8,9 @@ Aplicación de escritorio para crear, inspeccionar y previsualizar flujos de tra
 
 ## Instalador autónomo para Windows x64
 
-[**Descargar OdiseaStream para Windows x64**](https://github.com/Austrel-hub/OdiseaStream/releases/download/v0.1.0-beta.2/OdiseaStream-0.1.0-beta.2-Windows-x64-Setup.exe) · [Sumas SHA-256](https://github.com/Austrel-hub/OdiseaStream/releases/download/v0.1.0-beta.2/SHA256-Windows.txt) · [Validación del instalador](https://github.com/Austrel-hub/OdiseaStream/actions/workflows/windows.yml)
+[**Descargar OdiseaStream para Windows x64**](https://github.com/Austrel-hub/OdiseaStream/releases/download/v0.1.0-beta.3/OdiseaStream-0.1.0-beta.3-Windows-x64-Setup.exe) · [Sumas SHA-256](https://github.com/Austrel-hub/OdiseaStream/releases/download/v0.1.0-beta.3/SHA256-Windows.txt) · [Validación del instalador](https://github.com/Austrel-hub/OdiseaStream/actions/workflows/windows.yml)
 
-**Actualización desde beta.1.** Cierra OdiseaStream y ejecuta el instalador de la beta.2 en la misma carpeta. Incluye las correcciones de la fase 5.8. Si personalizaste el código, guarda una copia antes de actualizar. Consulta el [historial](CHANGELOG.md) y las [mediciones de la instalación corregida](docs/validacion.md).
+**Actualización desde beta.2.** Cierra OdiseaStream y ejecuta el instalador de la beta.3 en la misma carpeta. Incluye las correcciones de la fase 5.10. Si personalizaste el código, guarda una copia antes de actualizar. Consulta el [historial](CHANGELOG.md) y las [mediciones de la instalación corregida](docs/validacion.md).
 
 1. Descarga únicamente el archivo **Setup.exe** indicado arriba. Instala por usuario en Windows 10 u 11 de 64 bits. El paquete funciona sin descargar dependencias durante la instalación.
 2. Abre **OdiseaStream** desde Inicio. Selecciona **Abrir** y elige **Muestra_dual.ts** en la carpeta del programa. La ubicación predeterminada es `%LOCALAPPDATA%\Programs\OdiseaStream`.
@@ -21,20 +21,20 @@ El paquete incluye el entorno privado de Python 3.13.17 con Tcl/Tk, python-vlc 3
 **Integridad.** El instalador carece de firma Authenticode. Windows puede mostrar un aviso de editor desconocido. Descarga también SHA256-Windows.txt en la misma carpeta y comprueba el SHA-256 con PowerShell antes de abrir el archivo. Si difiere, descarta la descarga.
 
 ```powershell
-$archivo = 'OdiseaStream-0.1.0-beta.2-Windows-x64-Setup.exe'
+$archivo = 'OdiseaStream-0.1.0-beta.3-Windows-x64-Setup.exe'
 $huella = (Get-FileHash -LiteralPath $archivo -Algorithm SHA256).Hash
 (Get-Content .\SHA256-Windows.txt) -contains "$huella  $archivo"
 ```
 
 La comparación debe devolver **True**. La huella comprueba la integridad del archivo y no acredita la identidad del editor.
 
-El instalador incorpora [FFmpeg](https://ffmpeg.org/) bajo LGPL 2.1 o posterior y bibliotecas de [VideoLAN](https://www.videolan.org/). Se adjuntan las [fuentes de FFmpeg](https://github.com/Austrel-hub/OdiseaStream/releases/download/v0.1.0-beta.2/FFmpeg-n8.1.3.tar.gz), las [fuentes de VLC](https://github.com/Austrel-hub/OdiseaStream/releases/download/v0.1.0-beta.2/vlc-3.0.24.tar.xz) y la [receta de compilación](https://github.com/Austrel-hub/OdiseaStream/tree/v0.1.0-beta.2/windows). Las licencias están en la carpeta **licencias** del programa.
+El instalador incorpora [FFmpeg](https://ffmpeg.org/) bajo LGPL 2.1 o posterior y bibliotecas de [VideoLAN](https://www.videolan.org/). Se adjuntan las [fuentes de FFmpeg](https://github.com/Austrel-hub/OdiseaStream/releases/download/v0.1.0-beta.3/FFmpeg-n8.1.3.tar.gz), las [fuentes de VLC](https://github.com/Austrel-hub/OdiseaStream/releases/download/v0.1.0-beta.3/vlc-3.0.24.tar.xz) y la [receta de compilación](https://github.com/Austrel-hub/OdiseaStream/tree/v0.1.0-beta.3/windows). Las licencias están en la carpeta **licencias** del programa.
 
 [Construcción y pruebas en Windows](windows/README.md)
 
 ## Primera ejecución desde las fuentes
 
-Descarga el ZIP de la [versión beta](https://github.com/Austrel-hub/OdiseaStream/releases/tag/v0.1.0-beta.2) y extráelo en una carpeta con permiso de escritura. El paquete contiene fuentes Python. Utiliza Python 3.11 o 3.12 con Tk y [VLC 3 de escritorio](https://www.videolan.org/vlc/) de la misma arquitectura que Python. Para esta prueba se usa FFmpeg desde el sistema o mediante imageio-ffmpeg.
+Descarga el ZIP de la [versión beta](https://github.com/Austrel-hub/OdiseaStream/releases/tag/v0.1.0-beta.3) y extráelo en una carpeta con permiso de escritura. El paquete contiene fuentes Python. Utiliza Python 3.11 o 3.12 con Tk y [VLC 3 de escritorio](https://www.videolan.org/vlc/) de la misma arquitectura que Python. Para esta prueba se usa FFmpeg desde el sistema o mediante imageio-ffmpeg.
 
 ### Windows x64 · PowerShell
 

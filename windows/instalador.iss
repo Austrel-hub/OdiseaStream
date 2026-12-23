@@ -1,9 +1,9 @@
-#define Version "0.1.0-beta.2"
+#define Version "0.1.0-beta.3"
 [Setup]
 AppId={{F11BC5FA-3890-4243-B8CB-3593E68FD439}
 AppName=OdiseaStream
 AppVersion={#Version}
-VersionInfoVersion=0.1.0.2
+VersionInfoVersion=0.1.0.3
 AppPublisher=Austrel-hub
 AppPublisherURL=https://github.com/Austrel-hub/OdiseaStream
 AppSupportURL=https://github.com/Austrel-hub/OdiseaStream/issues
