@@ -5,6 +5,7 @@ import queue
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 from typing import Dict, List, Optional
 import motor
@@ -81,6 +82,9 @@ class VLCApp:
         self._pending_tx_after_id = None
         self.seek_job = None
         self.generation = 0
+        self.program_job = None
+        self.loop_starting = False
+        self.loop_ready_at = 0.0
         self.cancel = None
         self.scan = 0
         self.revision = None
@@ -300,6 +304,7 @@ class VLCApp:
             self.tx_loop_count += 1
             try:
                 self._play(2000 if self.player.get_length()>2500 else 0)
+                self.loop_starting = sys.platform == 'win32'
             except Exception as exc:
                 self._log(exc)
                 self.detener()
@@ -308,6 +313,7 @@ class VLCApp:
 
     def _play(self,offset=0):
         self.generation += 1
+        self.loop_starting = False
         if self.seek_job is not None:
             self.root.after_cancel(self.seek_job)
             self.seek_job = None
@@ -317,10 +323,23 @@ class VLCApp:
         if self.player.play()==-1:
             raise RuntimeError('VLC no pudo iniciar la reproducción')
         if offset:
+            generation = self.generation
+            deadline = time.monotonic() + 30
             def position():
                 self.seek_job = None
+                if self.generation != generation or self.mode == 'idle':
+                    return
+                # Al renovar VLC, set_time durante la apertura puede perderse.
+                if sys.platform == 'win32' and (not self.player.is_playing() or self.player.get_time() <= 0):
+                    if time.monotonic() < deadline:
+                        self.seek_job = self.root.after(100, position)
+                    else:
+                        self._log('VLC no confirmó el inicio para recuperar la posición.')
+                    return
                 dur = self.player.get_length()
                 self.player.set_time(min(offset,dur-1) if dur>0 else offset)
+                if self.loop_starting:
+                    self.loop_ready_at = time.monotonic() + 1.5
             self.seek_job = self.root.after(150,position)
         self._start_update_loop()
 
@@ -420,6 +439,17 @@ class VLCApp:
     def _aplicar_programa(self,program_id):
         if program_id is None:
             return
+        if self.program_job is not None:
+            self.root.after_cancel(self.program_job)
+            self.program_job = None
+        if self.mode == 'tx' and self.loop_starting:
+            # Agrupar las peticiones mientras VLC recupera el bucle.
+            if self.seek_job is not None or time.monotonic() < self.loop_ready_at:
+                def resume():
+                    self.program_job = None
+                    self._aplicar_programa(program_id)
+                self.program_job = self.root.after(100, resume)
+                return
         self.current_program_id = program_id
         self._update_prog_button()
         if self.player and self.mode!='idle':
@@ -529,7 +559,8 @@ class VLCApp:
 
     def detener(self):
         self.generation += 1
-        for attr in ('_pending_tx_after_id','update_job','seek_job'):
+        self.loop_starting = False
+        for attr in ('_pending_tx_after_id','update_job','seek_job','program_job'):
             job = getattr(self,attr)
             if job is not None:
                 self.root.after_cancel(job)

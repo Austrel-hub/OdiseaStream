@@ -19,7 +19,17 @@ STATS = ('decoded_video', 'decoded_audio', 'displayed_pictures', 'lost_pictures'
 
 
 def serve():
-    from OdiseaStream import vlc
+    # El auxiliar no necesita Tk ni el motor para decodificar.
+    deps = Path(__file__).resolve().parent / '.deps'
+    dll = next(deps.glob('vlc-*/libvlc.dll'), None)
+    if dll:
+        sys.path.insert(0, str(deps))
+        dll_dir = os.add_dll_directory(str(dll.parent))
+        os.environ['PYTHON_VLC_LIB_PATH'] = str(dll)
+        # VLC ya enumera la carpeta plugins junto a la DLL.
+        os.environ.pop('VLC_PLUGIN_PATH', None)
+        os.environ.pop('PYTHON_VLC_MODULE_PATH', None)
+    import vlc
     lock = threading.Lock()
     def send(*data):
         with lock:
@@ -32,9 +42,12 @@ def serve():
             value = None
             try:
                 if op == 'init':
-                    plugins = os.getenv('PYTHON_VLC_MODULE_PATH')
-                    if plugins and Path(plugins).resolve().is_relative_to(Path(__file__).resolve().parent / '.deps') and not (Path(plugins) / 'plugins.dat').exists():
-                        args.append('--reset-plugins-cache')
+                    if dll:
+                        cache = dll.parent / 'plugins' / 'plugins.dat'
+                        if cache.is_file() and cache.stat().st_size > 0:
+                            args.append('--no-plugins-scan')
+                        else:
+                            args.append('--reset-plugins-cache')
                     instance = vlc.Instance(*args)
                     player = instance.media_player_new()
                     manager = player.event_manager()
@@ -122,7 +135,10 @@ class WindowsPlayer:
     def _call(self, op, *args):
         self.proc.stdin.write(json.dumps([op, *args]) + '\n')
         self.proc.stdin.flush()
-        deadline = time.monotonic() + 15
+        # En el primer inicio VLC debe indexar los complementos locales.
+        # El resto de órdenes conserva el plazo breve de reproducción.
+        timeout = 120 if op == 'init' else 15
+        deadline = time.monotonic() + timeout
         msg = wintypes.MSG()
         while True:
             try:
@@ -135,7 +151,7 @@ class WindowsPlayer:
                 ctypes.windll.user32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 0)
                 if time.monotonic() > deadline:
                     self.proc.kill()
-                    raise TimeoutError('VLC no responde')
+                    raise TimeoutError(f'VLC no respondió a {op} en {timeout} s')
 
     def load(self, path, program, serial):
         if self.proc is None or self.loads >= LIMIT or self.proc.poll() is not None:

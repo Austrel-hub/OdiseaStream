@@ -1,12 +1,31 @@
 $ErrorActionPreference='Stop'
 $installer=(Get-Item dist/*-Setup.exe).FullName
+$beta1=(Get-Item anterior/*-Setup.exe).FullName
+$expected=Get-Content windows/beta2.sha256
+function Test-Installation([string]$dir) {
+    foreach ($entry in $expected) {
+        $digest,$file=$entry -split '  '
+        if ((Get-FileHash -LiteralPath (Join-Path $dir $file)).Hash -ne $digest) {throw "Difiere $file"}
+    }
+    $key=Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{F11BC5FA-3890-4243-B8CB-3593E68FD439}_is1'
+    if ($key.DisplayVersion -ne '0.1.0-beta.2' -or $key.InstallLocation.TrimEnd('\') -ne $dir) {throw 'Registro incorrecto'}
+    Write-Host "Versión y tres huellas verificadas en $dir"
+}
+function Install-TestPackage([string]$exe,[string]$dir) {
+    $p=Start-Process -FilePath $exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR=""$dir""" -Wait -PassThru -WindowStyle Hidden
+    if ($p.ExitCode -ne 0) {throw "Error de instalación $($p.ExitCode)"}
+}
+function Remove-TestPackage([string]$dir) {
+    $p=Start-Process -FilePath "$dir\unins000.exe" -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru -WindowStyle Hidden
+    if($p.ExitCode -or (Test-Path "$dir\OdiseaStream.exe") -or (Test-Path "$dir\runtime\python.exe") -or (Get-Content "$dir\conservar.txt" -Raw).Trim() -ne 'contenido de prueba'){throw 'Error de desinstalación'}
+}
 $target=Join-Path $env:RUNNER_TEMP "OdiseaStream prueba á $([guid]::NewGuid())"
 $env:PATH="$env:SystemRoot\System32;$env:SystemRoot"
 foreach($name in 'PYTHONPATH','PYTHONHOME','VLC_PLUGIN_PATH','PYTHON_VLC_LIB_PATH','PYTHON_VLC_MODULE_PATH','TK_LIBRARY','TCL_LIBRARY') {
     Remove-Item -LiteralPath ('Env:'+ $name) -ErrorAction SilentlyContinue
 }
-$proc=Start-Process -FilePath $installer -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR=""$target""" -Wait -PassThru -WindowStyle Hidden
-if($proc.ExitCode -ne 0){throw "Instalación fallida $($proc.ExitCode)"}
+Install-TestPackage $installer $target
+Test-Installation $target
 Push-Location $target
 try {
     Set-Content -LiteralPath 'conservar.txt' -Value 'contenido de prueba'
@@ -32,6 +51,32 @@ try {
     if(!$gui -or !$gui.Responding){throw 'Interfaz no disponible'}
     if(!$gui.CloseMainWindow() -or !$gui.WaitForExit(15000)){throw 'Error de cierre'}
 } finally { Pop-Location }
-$p=Start-Process -FilePath "$target\unins000.exe" -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru -WindowStyle Hidden
-if($p.ExitCode -or (Test-Path "$target\OdiseaStream.exe") -or (Test-Path "$target\runtime\python.exe") -or !(Test-Path "$target\conservar.txt")){throw 'Error de desinstalación'}
+Remove-TestPackage $target
+$upgrade=Join-Path $env:RUNNER_TEMP "OdiseaStream actualización $([guid]::NewGuid())"
+Install-TestPackage $beta1 $upgrade
+Set-Content "$upgrade\conservar.txt" -Value 'contenido de prueba'
+if ((Get-FileHash "$upgrade\vlc_windows.py").Hash -ne 'a29ba3f1c6b54abe5d99e33be4a8d879b7df5e7e457266e68f8b6beee3d96631'){throw 'Falta la beta.1'}
+Install-TestPackage $installer $upgrade
+Test-Installation $upgrade
+if ((Get-Content "$upgrade\conservar.txt" -Raw).Trim() -ne 'contenido de prueba'){throw 'Datos alterados al actualizar'}
+Push-Location $upgrade
+try {
+    $py=Join-Path $upgrade 'runtime\python.exe'
+    & $py -I -B -X utf8 pruebas/preparar_fullhd.py
+    if($LASTEXITCODE){throw 'No se pudo generar el TS Full HD'}
+    $env:ENSAYO_CAMBIOS='120'
+    $env:INTERVALO_CAMBIO='8'
+    & $py -I -B -X utf8 pruebas/ensayo.py piloto cambios_ci
+    if($LASTEXITCODE) {
+        Get-Content pruebas/cambios_ci/consola.log -Tail 12
+        throw 'Falló el ensayo Full HD'
+    }
+    $s=Get-Content pruebas/cambios_ci/estado.json -Raw | ConvertFrom-Json
+    $confirmadas=@(Select-String -Path pruebas/cambios_ci/eventos.log -Pattern 'Imagen confirmada')
+    if(!$s.cierre_limpio -or $s.activo_s -lt 120 -or $s.contadores.cambios -lt 10 -or $s.contadores.cambios -ne $confirmadas.Count -or $s.contadores.cierres_vlc -lt 3){throw 'Ensayo Full HD incompleto'}
+    $s.contadores | ConvertTo-Json -Compress
+    $confirmadas.Line
+    Write-Host "Actualización y ensayo Full HD completados"
+} finally { Pop-Location }
+Remove-TestPackage $upgrade
 Get-ChildItem dist -File | Get-FileHash -Algorithm SHA256 | ForEach-Object { $_.Hash.ToLower()+'  '+(Split-Path -Leaf $_.Path) } | Set-Content dist/SHA256-Windows.txt -Encoding ascii

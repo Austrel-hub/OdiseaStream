@@ -1,10 +1,10 @@
 # Distribución de Windows x64
 
-[Instalador y guía](../README.md) · [Construcción validada](https://github.com/Austrel-hub/OdiseaStream/actions/runs/51109224103) · [Compilación de FFmpeg](https://github.com/Austrel-hub/OdiseaStream/actions/runs/51107246943)
+[Instalador y guía](../README.md) · [Historial de compilación](https://github.com/Austrel-hub/OdiseaStream/actions/workflows/windows.yml) · [Compilación de FFmpeg](https://github.com/Austrel-hub/OdiseaStream/actions/runs/51107246943)
 
 ## Entorno y componentes
 
-El instalador Inno Setup usa el código de la beta del commit `fa667bbb4f9082555aef72164e44855832454356`. La receta publicada corresponde al commit `120724f34401415de24072e9b2eec7664ba8d260`. El tag del programa se conserva. El ejecutable de inicio se compila en C con el runtime estático de MSVC. Resuelve la carpeta desde su propio ejecutable e inicia el intérprete aislado con la interfaz gráfica.
+El instalador Inno Setup de v0.1.0-beta.2 toma el programa y la receta del mismo commit. Antes de crear el instalador y después de instalarlo se comprueban las huellas del [código probado](beta2.sha256). El identificador de instalación es el mismo que en la beta.1 para permitir la actualización en la misma carpeta. El ejecutable de inicio se compila en C con el runtime estático de MSVC. Resuelve la carpeta desde su propio ejecutable e inicia el intérprete aislado con la interfaz gráfica.
 
 | Componente | Distribución |
 | --- | --- |
@@ -14,7 +14,7 @@ El instalador Inno Setup usa el código de la beta del commit `fa667bbb4f9082555
 | FFmpeg 8.1.3 | Compilación MinGW-w64 sin red y con codificadores y multiplexores seleccionados para el motor y sus pruebas. El motor conserva su prioridad para un FFmpeg de sistema disponible en PATH. |
 | Muestra dual | Se genera durante la construcción usando el FFmpeg del paquete. Incluye dos servicios sintéticos de seis segundos. |
 
-Los archivos fuente de FFmpeg y VLC se adjuntan al [release](https://github.com/Austrel-hub/OdiseaStream/releases/tag/v0.1.0-beta.1). La carpeta instalada contiene las licencias y el inventario SHA-256 de los archivos empaquetados. La opción de transmisión física requiere software y equipo externos.
+Los archivos fuente de FFmpeg y VLC se adjuntan al [release](https://github.com/Austrel-hub/OdiseaStream/releases/tag/v0.1.0-beta.2). La carpeta instalada contiene las licencias y el inventario SHA-256 de los archivos empaquetados. La opción de transmisión física requiere software y equipo externos.
 
 ## Repetir la construcción
 
@@ -46,5 +46,7 @@ La receta comprueba el repositorio, evento, flujo y rama del artefacto de FFmpeg
 4. Ejecuta el piloto corto de control simulado. Comprueba cierre y cambio de programa.
 5. Inicia el lanzador y comprueba que la ventana de OdiseaStream responde y se cierra.
 6. Desinstala y comprueba que desaparecen el lanzador y el intérprete y se conserva el archivo de usuario de prueba.
+7. Instala el ejecutable publicado de beta.1, con SHA-256 verificado, y lo actualiza con la beta.2 en la misma carpeta. Revisa el registro, los tres archivos corregidos y un archivo de usuario.
+8. Genera dos servicios 1080p y prueba 120 segundos activos con cambios cada ocho segundos. Exige al menos diez cambios confirmados y tres cierres de VLC. Desinstala la actualización y vuelve a verificar el archivo de usuario.
 
 Windows 10 y 11 x64 son los destinos previstos. El ensayo automático se ejecutó en la imagen indicada. No se repitió la campaña de 90 minutos con este instalador. El paquete carece de firma Authenticode.

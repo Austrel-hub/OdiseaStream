@@ -41,3 +41,9 @@ Los auxiliares [simple](../OS_Resource/generar_tablas_py2.py) y [dual](../OS_Res
 Se verifica el sincronismo del archivo y se buscan PAT, PMT y datos audiovisuales durante los primeros 65 536 paquetes. Los servicios de solo audio o de señalización tardía pueden quedar bloqueados. El visor usa tstables de TSDuck si está disponible. Ante fallo o espera agotada recurre al lector integrado. La tasa de transporte se propone desde PCR y, cuando falta esa estimación, se sugiere 29 958 294 bit/s.
 
 En Windows el proceso auxiliar de VLC se renueva antes de la quinta carga. Una vuelta, un cambio de servicio o un reinicio pueden consumir una carga. La generación de reproducción permite descartar eventos atrasados. Tk conserva el control del proceso de transmisión. Linux utiliza libVLC directamente. Al cambiar de canal se intenta adelantar un segundo la posición y en bucle se reinicia el monitor a los dos segundos si el clip lo admite. Son ajustes aproximados de la previsualización.
+
+## Cambios de la beta.2
+
+El auxiliar evita importar Tk y el motor cuando arranca. La inicialización admite 120 segundos para crear la caché de complementos y las demás órdenes, 15 segundos. Si la caché privada existe y tiene contenido, el auxiliar pide a VLC que evite una nueva exploración.
+
+En Windows, la recuperación de posición espera la confirmación de reproducción y un reloj positivo, con un límite de 30 segundos y verificación de la generación vigente. Al reiniciar en bucle, la selección de programa se pospone durante el salto y 1,5 segundos posteriores. Solo queda pendiente la petición más reciente. Detener cancela los temporizadores de salto y selección. El supervisor comprueba las pistas y la presentación de imágenes antes de dar el cambio por completado.

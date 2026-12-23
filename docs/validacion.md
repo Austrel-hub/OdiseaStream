@@ -48,6 +48,20 @@ Las [552 muestras](estabilidad.csv) usan tiempo activo acumulado en segundos. `h
 
 Se comprobaron 26 repeticiones, seis recuperaciones de fallos inducidos contando la preparación y 27 cierres de VLC con código cero. La pausa máxima entre actualizaciones de Tk fue de 3,019 segundos. El ensayo empleó audio con salida ficticia y un proceso de Python en lugar de DtPlay. Pasaron también 36 controles de interfaz, ocho de ciclos y el arranque sin VLC. En cambios rápidos la previsualización puede mostrar pocas imágenes entre recargas.
 
+## Fase 5.8 · Correcciones incorporadas a la beta.2
+
+La beta.1 instalada desde GitHub tuvo un fallo de inicio. Crear la caché de VLC tardó 51,318 s y el plazo era 15 s. Tras crearla, un cambio Full HD superó el umbral de 15 s sin imágenes a los 31 minutos y 30 segundos activos. Después de corregir la carga y la recuperación de posición, otra sesión se detuvo cuando coincidieron una vuelta y un cambio de canal. La aplicación ahora coordina ambas operaciones.
+
+El ensayo completo se hizo con la instalación de beta.1 corregida localmente, usando Python 3.13.17 y VLC 3.0.24. La beta.2 incorpora los [tres archivos exactos verificados](../windows/beta2.sha256). Los intentos interrumpidos se excluyeron del cómputo. La validación del instalador nuevo se ejecuta aparte.
+
+| Etapa de 30 minutos | Cambios | Muestras | Variación de identificadores | Pico privado |
+| --- | ---: | ---: | ---: | ---: |
+| Mixto, programa fijo | 0 | 181 | +17 | 182,67 MiB |
+| Dos Full HD | 39 | 191 | +1 | 250,73 MiB |
+| Dos HD con recuperación | 24 | 192 | 0 | 219,59 MiB |
+
+Las [564 muestras](estabilidad-beta2.csv) usan el mismo criterio de medianas explicado arriba. El tiempo activo fue de 5 400,13 s. Se confirmaron imágenes en los 63 cambios, con mediana de 2,037 s y máximo de 10,955 s. Se observaron 29 vueltas, siete recuperaciones de fallos simulados y 28 cierres limpios de VLC. Los identificadores conjuntos pasaron de 588 a 593, con pico de 621. La pausa máxima entre actualizaciones de Tk alcanzó 4 s. Puede haber interrupciones visibles de previsualización.
+
 ## Cómo repetir las pruebas locales
 
 Desde la raíz, con el entorno virtual activado y Python sin optimización, ejecuta
@@ -64,3 +78,20 @@ Si la muestra ya existe, omite su creación. Las dos primeras pruebas cubren com
 En Windows x64, para ejecutar el [supervisor](../pruebas/ensayo.py) con la muestra de seis segundos, utiliza `python pruebas/ensayo.py piloto sesion_corta`. Escoge un nombre de carpeta nuevo. El supervisor impide lanzar DtPlay y guarda un panel local en la carpeta de sesión. Crea allí un archivo vacío llamado DETENER para interrumpir la prueba.
 
 Para el modo `python pruebas/ensayo.py 90min sesion_larga`, prepara primero tres TS de dos servicios con los perfiles Mixto, Dos Full HD y Dos HD de la tabla. Usa los PID y programas predeterminados. Guarda los archivos como `pruebas/medios/mixto/mixto.ts`, `pruebas/medios/doble1080/doble1080.ts` y `pruebas/medios/doble720/doble720.ts`. El supervisor cambia cada 45 y 75 segundos en las dos últimas etapas. Reserva tiempo adicional para preparación y reinicios. Los medios y registros de cada equipo se generan localmente.
+
+### Ensayo rápido de actualización en Windows
+
+Con el entorno activado y Muestra_dual.ts disponible, usa una carpeta de sesión nueva. El generador crea dos minutos de doble Full HD con audio silencioso. Reserva espacio para el TS de unos 450 MB y los archivos de trabajo. El script evita sobrescribir un TS existente. Si ya cuentas con el perfil doble1080, omite la primera orden.
+
+```powershell
+python pruebas/preparar_fullhd.py
+$env:ENSAYO_CAMBIOS = '120'
+$env:INTERVALO_CAMBIO = '8'
+try {
+    python pruebas/ensayo.py piloto cambios_locales
+} finally {
+    Remove-Item Env:ENSAYO_CAMBIOS, Env:INTERVALO_CAMBIO
+}
+```
+
+El resultado registra el tiempo hasta confirmar imagen, programa y pistas. El [flujo de Windows](../windows/README.md) realiza esta verificación tras actualizar la instalación anterior. Se mantiene la simulación de DtPlay.

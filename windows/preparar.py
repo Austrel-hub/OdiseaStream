@@ -1,4 +1,4 @@
-"""Construye el árbol del instalador desde el tag de fuentes y paquetes verificados."""
+"""Construye el árbol del instalador desde el commit de la ejecución y paquetes verificados."""
 import hashlib
 import shutil
 import subprocess
@@ -8,7 +8,7 @@ from pathlib import Path
 
 here = Path(__file__).resolve().parent
 root = here.parent
-src = root/'beta'
+src = root
 dst = root/'paquete'
 py = Path(sys.base_prefix)
 run = dst/'runtime'
@@ -27,6 +27,11 @@ def check(path, expected):
     if sha(path) != expected.lower():
         raise ValueError(f'No coincide el SHA-256 de {path.name}')
 
+# Verificar las correcciones validadas antes de empaquetar esta beta.
+for line in (here/'beta2.sha256').read_text(encoding='ascii').splitlines():
+    digest, name = line.split()
+    check(src/name, digest)
+
 for line in (ff/'checksums.txt').read_text().splitlines():
     digest, name = line.split()
     assert Path(name).name == name
@@ -34,8 +39,17 @@ for line in (ff/'checksums.txt').read_text().splitlines():
 for name in ('OdiseaStream.py','motor.py','verificacion.py','vlc_windows.py','crear_muestra.py',
              'probar_interfaz.py','probar_ts.py','probar_componentes.py','SECURITY.md','CHANGELOG.md'):
     shutil.copy2(src/name,dst)
-for name in ('OS_Resource','pruebas','docs'):
-    shutil.copytree(src/name,dst/name)
+for subdir, patterns in {'OS_Resource': ('*.py','null.ts'), 'pruebas': ('*.py',),
+                         'docs': ('*.md','estabilidad.csv','estabilidad-beta2.csv')}.items():
+    (dst/subdir).mkdir()
+    for pattern in patterns:
+        for path in (src/subdir).glob(pattern):
+            shutil.copy2(path, dst/subdir)
+(dst/'windows').mkdir()
+for name in ('beta2.sha256','README.md','validar.ps1'):
+    shutil.copy2(here/name,dst/'windows')
+shutil.copy2(src/'README.md',dst)
+shutil.copy2(src/'CONTRIBUTING.md',dst)
 shutil.copy2(here/'Inicio.txt',dst)
 shutil.copy2(root/'OdiseaStream.exe',dst)
 for name in ('python.exe','pythonw.exe','python3.dll','python313.dll','vcruntime140.dll','vcruntime140_1.dll'):
@@ -74,7 +88,7 @@ Enlace python-vlc 3.0.21203 · LGPL · https://pypi.org/project/python-vlc/ · c
 VideoLAN VLC 3.0.24 · https://www.videolan.org/vlc/ · VLC.txt
 FFmpeg 8.1.3 · LGPL 2.1 o posterior · https://ffmpeg.org/ · ejecutable independiente
 Compilación con MinGW-w64 según ffmpeg.sh, sin modificar las fuentes originales.
-Las fuentes de VLC y FFmpeg están en https://github.com/Austrel-hub/OdiseaStream/releases/tag/v0.1.0-beta.1
+Las fuentes de VLC y FFmpeg están en https://github.com/Austrel-hub/OdiseaStream/releases/tag/v0.1.0-beta.2
 Se pueden sustituir los componentes compatibles en la instalación local.
 """,encoding='utf8')
 print('Python',sys.version.split()[0],wheel.name,sha(wheel),'FFmpeg',sha(binary))

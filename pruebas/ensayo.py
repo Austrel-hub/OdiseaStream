@@ -69,6 +69,14 @@ def worker(d,modo):
     root.report_callback_exception=lambda typ,val,tb: errors.append(''.join(traceback.format_exception(typ,val,tb)))
     ui.messagebox.showerror=lambda *a,**k:errors.append(str(a))
     app=ui.VLCApp(root)
+    if app.player is None:
+        # Registrar el problema de inicio antes de consultar el PID del auxiliar.
+        try:
+            root.update()
+            detail=app.log_text.get('1.0','end').strip()
+            raise RuntimeError(detail or 'No se pudo iniciar el reproductor de VLC')
+        finally:
+            app.on_close()
     root.geometry('920x640+12000+12000')
     root.deiconify()
     root.update()
@@ -256,9 +264,21 @@ def worker(d,modo):
                     app.toggle_logs()
                     counts['panel']+=1
                     logs=now+(3 if short else 90)
-                if interval and now>=change and goal-active>2:
-                    app._aplicar_programa(59233 if app.current_program_id==59232 else 59232)
-                    wait(lambda:tracks() and app.player.get_time()>0)
+                if interval and now>=change and goal-active>2 and frames>0 and app.seek_job is None:
+                    target=59233 if app.current_program_id==59232 else 59232
+                    before=clock()
+                    app._aplicar_programa(target)
+                    def ready():
+                        if app.current_program_id!=target or app.seek_job is not None or not tracks():
+                            return False
+                        stats=vlc.MediaStats()
+                        app.player.stats(stats)
+                        return stats.displayed_pictures>0 and app.player.get_time()>0
+                    wait(ready,15)
+                    latency=clock()-before
+                    if latency>15:raise TimeoutError('Cambio sin imagen confirmada en 15 s')
+                    event(f'Imagen confirmada {target} en {latency:.3f} s')
+                    moved=frame_time=clock()
                     assert proc is app.tx_process
                     counts['cambios']+=1
                     event('Canal '+str(app.current_program_id))
